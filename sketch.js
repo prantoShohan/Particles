@@ -192,19 +192,26 @@ function draw() {
   }
 }
 
-// Create a new particle when mouse is pressed
+// Create a new particle when mouse is pressed on the canvas (not on UI elements)
 function mousePressed() {
-  mouseIsPressed = true;
-  // Create a particle immediately on mouse press
-  if (particles.length < params.maxParticles) {
-    particles.push(new Particle(mouseX, mouseY));
-  }
-  // Start creating particles at intervals while mouse is held
-  mouseCreationInterval = setInterval(function() {
-    if (mouseIsPressed && particles.length < params.maxParticles) {
-      particles.push(new Particle(mouseX, mouseY));
+  // Check if the mouse is over the canvas and not on the control panel
+  // The control panel is positioned at top-right, roughly 200+px wide and 400+px tall
+  if (mouseX >= 0 && mouseX <= width && mouseY >= 0 && mouseY <= height) {
+    // Check if mouse is NOT in the control panel area (roughly top right 220x400 area)
+    if (!(mouseX > width - 220 && mouseY < 400)) {
+      mouseIsPressed = true;
+      // Create a particle immediately on mouse press
+      if (particles.length < params.maxParticles) {
+        particles.push(new Particle(mouseX, mouseY));
+      }
+      // Start creating particles at intervals while mouse is held
+      mouseCreationInterval = setInterval(function() {
+        if (mouseIsPressed && particles.length < params.maxParticles) {
+          particles.push(new Particle(mouseX, mouseY));
+        }
+      }, params.creationInterval); // Create a new particle at interval specified in params
     }
-  }, params.creationInterval); // Create a new particle at interval specified in params
+  }
 }
 
 // Stop creating particles when mouse is released
