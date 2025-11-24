@@ -1,0 +1,334 @@
+// Particle class to handle individual particles
+class Particle {
+  constructor(x, y) {
+    this.pos = createVector(x, y);
+    this.vel = createVector(0, 0); // Start with zero velocity, let gravity take effect
+    this.acc = createVector(0, 0); // Start with zero acceleration
+    this.mass = params.particleMass; // Equal mass for all particles based on parameter
+    this.size = this.mass * 8; // Visual size proportional to mass
+    this.collisionRadius = this.size + 8; // Collision radius based on mass
+    this.color = color(random(150, 255), random(150, 255), random(150, 255));
+    this.lifespan = 10000;
+  }
+
+  applyForce(force) {
+    // Apply force to the particle (F = ma, so acceleration = force/mass)
+    let f = p5.Vector.div(force, this.mass);
+    this.acc.add(f);
+  }
+
+  update() {
+    // Apply gravity force (F = m * g, where g is gravity constant)
+    let gravity = createVector(0, params.gravity); // Gravity constant from params
+    let gravityForce = p5.Vector.mult(gravity, this.mass); // F = mg
+    this.applyForce(gravityForce);
+
+    // Apply friction to velocity
+    this.vel.x *= (1 - params.friction); // Use parameter for friction
+
+    // Update velocity with acceleration
+    this.vel.add(this.acc);
+    // Update position with velocity
+    this.pos.add(this.vel);
+    // Reset acceleration for next frame
+    this.acc.mult(0);
+
+    // Handle bouncing off screen boundaries with energy loss
+    // Bottom boundary
+    if (this.pos.y + this.size/2 > height) {
+      this.pos.y = height - this.size/2; // Keep particle from going below screen
+      this.vel.y *= -params.bounceFactor; // Use parameter for bounce
+
+      // Stop the particle if it has very low velocity
+      if (abs(this.vel.y) < 0.5) {
+        this.vel.y = 0;
+      }
+    }
+    // Top boundary
+    else if (this.pos.y - this.size/2 < 0) {
+      this.pos.y = this.size/2; // Keep particle from going above screen
+      this.vel.y *= -params.bounceFactor; // Use parameter for bounce
+    }
+
+    // Right boundary
+    if (this.pos.x + this.size/2 > width) {
+      this.pos.x = width - this.size/2; // Keep particle from going past right edge
+      this.vel.x *= -params.bounceFactor; // Use parameter for bounce
+    }
+    // Left boundary
+    else if (this.pos.x - this.size/2 < 0) {
+      this.pos.x = this.size/2; // Keep particle from going past left edge
+      this.vel.x *= -params.bounceFactor; // Use parameter for bounce
+    }
+
+    // Reduce lifespan to create fade out effect
+    this.lifespan -= 1;
+  }
+
+  display() {
+    // Draw the particle
+    noStroke();
+    fill(red(this.color), green(this.color), blue(this.color), this.lifespan);
+    ellipse(this.pos.x, this.pos.y, this.size);
+
+    // Draw the collision circle (outline only)
+    stroke(255, 255, 255, 100); // Semi-transparent white
+    noFill();
+    ellipse(this.pos.x, this.pos.y, this.collisionRadius * 2); // Diameter = 2 * radius
+  }
+
+  isDead() {
+    // Check if particle is off-screen or lifespan is over
+    return (this.lifespan <= 0);
+  }
+
+  // Method to check collision with another particle
+  checkCollision(other) {
+    // Calculate distance between particles
+    let distance = p5.Vector.dist(this.pos, other.pos);
+
+    // Check if particles are colliding
+    if (distance < this.collisionRadius + other.collisionRadius) {
+      // Normalize the collision vector
+      let collisionNormal = p5.Vector.sub(other.pos, this.pos);
+      collisionNormal.normalize();
+
+      // Calculate overlap
+      let overlap = (this.collisionRadius + other.collisionRadius) - distance;
+
+      // Move particles apart to prevent overlap
+      let moveVector = p5.Vector.mult(collisionNormal, overlap * params.collisionOverlapFactor);
+      this.pos.sub(moveVector);
+      other.pos.add(moveVector);
+
+      // Calculate relative velocity
+      let relativeVelocity = p5.Vector.sub(other.vel, this.vel);
+      let velocityAlongNormal = p5.Vector.dot(relativeVelocity, collisionNormal);
+
+      // Don't resolve if particles are moving away from each other
+      if (velocityAlongNormal > 0) return;
+
+      // Calculate impulse scalar using parameter for restitution
+      let impulseScalar = -(1 + params.restitution) * velocityAlongNormal;
+      impulseScalar /= 1/this.mass + 1/other.mass;
+
+      // Apply impulse
+      let impulse = p5.Vector.mult(collisionNormal, impulseScalar);
+      this.vel.sub(p5.Vector.div(impulse, this.mass));
+      other.vel.add(p5.Vector.div(impulse, other.mass));
+    }
+  }
+}
+
+let particles = [];
+let mouseIsPressed = false;
+let mouseCreationInterval;
+
+// Physics parameters
+let params = {
+  gravity: 0.01,
+  bounceFactor: 0.9,
+  friction: 0.01,
+  particleMass: 1.0, // Mass for all particles
+  creationInterval: 10, // ms
+  maxParticles: 1000,
+  collisionOverlapFactor: 0.15, // Factor for separating overlapping particles
+  restitution: 0.9 // Bounciness of particle collisions
+};
+
+function setup() {
+  createCanvas(windowWidth, windowHeight);
+  // Create initial particles for visual interest at the top of the screen
+  for (let i = 0; i < 5; i++) {
+    particles.push(new Particle(random(width), 50));
+  }
+
+  // Create the control panel
+  createControlPanel();
+}
+
+function draw() {
+  // Add a semi-transparent overlay to create a motion blur effect
+  background(25, 25, 35, 100);
+
+  // Draw a visual ground line
+  stroke(200);
+  strokeWeight(.5);
+  line(0, height, width, height);
+
+  // Update and display all particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    particles[i].update();
+    particles[i].display();
+
+    // Remove dead particles
+    if (particles[i].isDead()) {
+      particles.splice(i, 1);
+    }
+  }
+
+  // Check for collisions between particles
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      particles[i].checkCollision(particles[j]);
+    }
+  }
+}
+
+// Create a new particle when mouse is pressed
+function mousePressed() {
+  mouseIsPressed = true;
+  // Create a particle immediately on mouse press
+  if (particles.length < params.maxParticles) {
+    particles.push(new Particle(mouseX, mouseY));
+  }
+  // Start creating particles at intervals while mouse is held
+  mouseCreationInterval = setInterval(function() {
+    if (mouseIsPressed && particles.length < params.maxParticles) {
+      particles.push(new Particle(mouseX, mouseY));
+    }
+  }, params.creationInterval); // Create a new particle at interval specified in params
+}
+
+// Stop creating particles when mouse is released
+function mouseReleased() {
+  mouseIsPressed = false;
+  clearInterval(mouseCreationInterval);
+}
+
+// Create the control panel
+function createControlPanel() {
+  // Create container div for the control panel
+  let panel = createDiv('');
+  panel.id('control-panel');
+  panel.style('position', 'absolute');
+  panel.style('top', '10px');
+  panel.style('right', '10px');
+  panel.style('padding', '15px');
+  panel.style('background-color', 'rgba(50, 50, 50, 0.8)');
+  panel.style('border', '1px solid #777');
+  panel.style('border-radius', '5px');
+  panel.style('color', 'white');
+  panel.style('font-family', 'Arial, sans-serif');
+  panel.style('z-index', '100');
+  panel.style('min-width', '200px');
+
+  // Create title
+  let title = createP('Physics Parameters');
+  title.style('margin', '0 0 10px 0');
+  title.style('font-weight', 'bold');
+  title.style('text-align', 'center');
+  panel.child(title);
+
+  // Gravity slider
+  let gravityLabel = createP('Gravity: ' + params.gravity);
+  gravityLabel.id('gravity-label');
+  let gravitySlider = createSlider(0, 1, params.gravity, 0.01);
+  gravitySlider.id('gravity-slider');
+  gravitySlider.input(function() {
+    params.gravity = parseFloat(this.value());
+    select('#gravity-label').html('Gravity: ' + params.gravity.toFixed(2));
+  });
+  panel.child(gravityLabel);
+  panel.child(gravitySlider);
+
+  // Bounce factor slider
+  let bounceLabel = createP('Bounce: ' + params.bounceFactor);
+  bounceLabel.id('bounce-label');
+  let bounceSlider = createSlider(0, 1, params.bounceFactor, 0.01);
+  bounceSlider.id('bounce-slider');
+  bounceSlider.input(function() {
+    params.bounceFactor = parseFloat(this.value());
+    select('#bounce-label').html('Bounce: ' + params.bounceFactor.toFixed(2));
+  });
+  panel.child(bounceLabel);
+  panel.child(bounceSlider);
+
+  // Friction slider
+  let frictionLabel = createP('Friction: ' + params.friction);
+  frictionLabel.id('friction-label');
+  let frictionSlider = createSlider(0, 0.1, params.friction, 0.001);
+  frictionSlider.id('friction-slider');
+  frictionSlider.input(function() {
+    params.friction = parseFloat(this.value());
+    select('#friction-label').html('Friction: ' + params.friction.toFixed(3));
+  });
+  panel.child(frictionLabel);
+  panel.child(frictionSlider);
+
+  // Particle mass slider
+  let massLabel = createP('Mass: ' + params.particleMass);
+  massLabel.id('mass-label');
+  let massSlider = createSlider(0.1, 5, params.particleMass, 0.1);
+  massSlider.id('mass-slider');
+  massSlider.input(function() {
+    params.particleMass = parseFloat(this.value());
+    select('#mass-label').html('Mass: ' + params.particleMass.toFixed(1));
+  });
+  panel.child(massLabel);
+  panel.child(massSlider);
+
+  // Creation interval slider
+  let intervalLabel = createP('Creation Interval (ms): ' + params.creationInterval);
+  intervalLabel.id('interval-label');
+  let intervalSlider = createSlider(10, 500, params.creationInterval, 1);
+  intervalSlider.id('interval-slider');
+  intervalSlider.input(function() {
+    params.creationInterval = parseFloat(this.value());
+    select('#interval-label').html('Creation Interval (ms): ' + params.creationInterval);
+  });
+  panel.child(intervalLabel);
+  panel.child(intervalSlider);
+
+  // Max particles slider
+  let maxParticlesLabel = createP('Max Particles: ' + params.maxParticles);
+  maxParticlesLabel.id('maxparticles-label');
+  let maxParticlesSlider = createSlider(10, 1000, params.maxParticles, 1);
+  maxParticlesSlider.id('maxparticles-slider');
+  maxParticlesSlider.input(function() {
+    params.maxParticles = parseFloat(this.value());
+    select('#maxparticles-label').html('Max Particles: ' + params.maxParticles);
+  });
+  panel.child(maxParticlesLabel);
+  panel.child(maxParticlesSlider);
+
+  // Collision overlap factor slider
+  let overlapLabel = createP('Collision Overlap: ' + params.collisionOverlapFactor);
+  overlapLabel.id('overlap-label');
+  let overlapSlider = createSlider(0.1, 1.0, params.collisionOverlapFactor, 0.01);
+  overlapSlider.id('overlap-slider');
+  overlapSlider.input(function() {
+    params.collisionOverlapFactor = parseFloat(this.value());
+    select('#overlap-label').html('Collision Overlap: ' + params.collisionOverlapFactor.toFixed(2));
+  });
+  panel.child(overlapLabel);
+  panel.child(overlapSlider);
+
+  // Restitution (bounciness) slider
+  let restitutionLabel = createP('Restitution: ' + params.restitution);
+  restitutionLabel.id('restitution-label');
+  let restitutionSlider = createSlider(0, 1, params.restitution, 0.01);
+  restitutionSlider.id('restitution-slider');
+  restitutionSlider.input(function() {
+    params.restitution = parseFloat(this.value());
+    select('#restitution-label').html('Restitution: ' + params.restitution.toFixed(2));
+  });
+  panel.child(restitutionLabel);
+  panel.child(restitutionSlider);
+
+  // Reset button
+  let resetButton = createButton('Reset Particles');
+  resetButton.mousePressed(function() {
+    particles = [];
+    // Add a few initial particles
+    for (let i = 0; i < 5; i++) {
+      particles.push(new Particle(random(width), random(100)));
+    }
+  });
+  panel.child(resetButton);
+}
+
+// Handle window resizing
+function windowResized() {
+  resizeCanvas(windowWidth, windowHeight);
+}

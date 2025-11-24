@@ -1,0 +1,23 @@
+{
+  "name": "particle-physics-simulation",
+  "version": "1.0.0",
+  "description": "A p5.js project that simulates physics-based particles with gravity, collision detection, and interactive controls.",
+  "main": "sketch.js",
+  "scripts": {
+    "start": "npx http-server . -o",
+    "test": "echo \"No tests specified\""
+  },
+  "keywords": [
+    "p5.js",
+    "particle",
+    "physics",
+    "simulation",
+    "javascript",
+    "web"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "devDependencies": {
+    "http-server": "^14.1.1"
+  }
+}
