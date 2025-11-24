@@ -237,6 +237,18 @@ function createControlPanel() {
   panel.style('z-index', '100');
   panel.style('min-width', '200px');
 
+  // Prevent mouse events from propagating to canvas
+  let panelElement = panel.elt;
+  panelElement.addEventListener('mousedown', function(e) {
+    e.stopPropagation();
+  });
+  panelElement.addEventListener('mouseup', function(e) {
+    e.stopPropagation();
+  });
+  panelElement.addEventListener('click', function(e) {
+    e.stopPropagation();
+  });
+
   // Create title
   let title = createP('Physics Parameters');
   title.style('margin', '0 0 10px 0');
