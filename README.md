@@ -28,9 +28,14 @@ A p5.js project that simulates physics-based particles with gravity, collision d
 
 - Gravity pulls particles downward
 - Collision detection between particles
-- Momentum transfer during collisions
+- Momentum transfer during collisions via impulse calculations
+- Positional correction to prevent particle overlap
 - Energy loss during bounces
 - Mass affects collision behavior
+- Equal-sized particles regardless of mass
+- Particles colored according to their mass value
+- Adjustable collision radius
+- Adjustable impulse strength for collision response
 
 ## Setup
 

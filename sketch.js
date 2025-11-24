@@ -5,10 +5,17 @@ class Particle {
     this.vel = createVector(0, 0); // Start with zero velocity, let gravity take effect
     this.acc = createVector(0, 0); // Start with zero acceleration
     this.mass = params.particleMass; // Equal mass for all particles based on parameter
-    this.size = this.mass * 8; // Visual size proportional to mass
-    this.collisionRadius = this.size + 8; // Collision radius based on mass
-    this.color = color(random(150, 255), random(150, 255), random(150, 255));
+    this.size = 8; // Constant visual size regardless of mass
+    this._collisionRadius = params.collisionRadius; // Store initial collision radius from params
+    // Color based on mass - higher mass particles will have different colors
+    let colorValue = map(this.mass, 0.1, 5, 100, 255); // Map mass range to color range
+    this.color = color(colorValue, colorValue/2, 255 - colorValue); // Color varies based on mass
     this.lifespan = 10000;
+  }
+
+  // Getter for collisionRadius that uses current parameter value
+  get collisionRadius() {
+    return params.collisionRadius;
   }
 
   applyForce(force) {
@@ -112,6 +119,9 @@ class Particle {
       let impulseScalar = -(1 + params.restitution) * velocityAlongNormal;
       impulseScalar /= 1/this.mass + 1/other.mass;
 
+      // Apply impulse strength parameter
+      impulseScalar *= params.impulseStrength;
+
       // Apply impulse
       let impulse = p5.Vector.mult(collisionNormal, impulseScalar);
       this.vel.sub(p5.Vector.div(impulse, this.mass));
@@ -133,7 +143,9 @@ let params = {
   creationInterval: 10, // ms
   maxParticles: 1000,
   collisionOverlapFactor: 0.15, // Factor for separating overlapping particles
-  restitution: 0.9 // Bounciness of particle collisions
+  restitution: 0.9, // Bounciness of particle collisions
+  collisionRadius: 10, // Collision radius for particles
+  impulseStrength: 1.0 // Multiplier for collision impulse strength
 };
 
 function setup() {
@@ -255,6 +267,30 @@ function createControlPanel() {
   });
   panel.child(frictionLabel);
   panel.child(frictionSlider);
+
+  // Collision radius slider
+  let collisionRadiusLabel = createP('Collision Radius: ' + params.collisionRadius);
+  collisionRadiusLabel.id('collisionradius-label');
+  let collisionRadiusSlider = createSlider(1, 30, params.collisionRadius, 1);
+  collisionRadiusSlider.id('collisionradius-slider');
+  collisionRadiusSlider.input(function() {
+    params.collisionRadius = parseFloat(this.value());
+    select('#collisionradius-label').html('Collision Radius: ' + params.collisionRadius);
+  });
+  panel.child(collisionRadiusLabel);
+  panel.child(collisionRadiusSlider);
+
+  // Impulse strength slider
+  let impulseLabel = createP('Impulse Strength: ' + params.impulseStrength);
+  impulseLabel.id('impulse-label');
+  let impulseSlider = createSlider(0, 2, params.impulseStrength, 0.01);
+  impulseSlider.id('impulse-slider');
+  impulseSlider.input(function() {
+    params.impulseStrength = parseFloat(this.value());
+    select('#impulse-label').html('Impulse Strength: ' + params.impulseStrength.toFixed(2));
+  });
+  panel.child(impulseLabel);
+  panel.child(impulseSlider);
 
   // Particle mass slider
   let massLabel = createP('Mass: ' + params.particleMass);
