@@ -162,20 +162,20 @@ class Wall {
       let overlapX = (halfWallSize + particle.collisionRadius) - distX;
       let overlapY = (halfWallSize + particle.collisionRadius) - distY;
 
-      // Choose the smaller overlap to resolve collision
+      // Choose the smaller overlap to resolve collision and push particle out
       if (overlapX < overlapY) {
         if (particle.pos.x < this.pos.x) {
-          particle.pos.x -= overlapX;
+          particle.pos.x -= overlapX * 0.8; // Add extra push to prevent sticking
         } else {
-          particle.pos.x += overlapX;
+          particle.pos.x += overlapX * 0.8; // Add extra push to prevent sticking
         }
         // Reverse x velocity with restitution
         particle.vel.x *= -params.restitution;
       } else {
         if (particle.pos.y < this.pos.y) {
-          particle.pos.y -= overlapY;
+          particle.pos.y -= overlapY * 0.8; // Add extra push to prevent sticking
         } else {
-          particle.pos.y += overlapY;
+          particle.pos.y += overlapY * 0.8; // Add extra push to prevent sticking
         }
         // Reverse y velocity with restitution
         particle.vel.y *= -params.restitution;
@@ -205,7 +205,7 @@ let params = {
   impulseStrength: 1.0, // Multiplier for collision impulse strength
   springConstant: 0.2, // Spring constant for overlap repulsion
   dampingFactor: 0.1, // Damping factor to reduce oscillations
-  drawingMode: 0, // 0 = particles, 1 = walls
+  drawingMode: 0, // 0 = particles, 1 = walls, 2 = erase
   wallThickness: 10 // Thickness of walls
 };
 
@@ -289,6 +289,21 @@ function mousePressed() {
             walls.push(new Wall(mouseX, mouseY));
           }
         }, 50); // Create a new wall every 50ms while mouse is held
+      } else if (params.drawingMode === 2) { // Erase mode
+        mouseIsPressed = true;
+        // Start the erase process
+        mouseCreationInterval = setInterval(function() {
+          if (mouseIsPressed) {
+            // Remove walls near the mouse position
+            for (let i = walls.length - 1; i >= 0; i--) {
+              let distance = dist(mouseX, mouseY, walls[i].pos.x, walls[i].pos.y);
+              // If wall is within erase range (1.5 * wall size), remove it
+              if (distance < params.wallThickness * 1.5) {
+                walls.splice(i, 1);
+              }
+            }
+          }
+        }, 50); // Check for walls to erase every 50ms while mouse is held
       }
     }
   }
@@ -461,6 +476,7 @@ function createControlPanel() {
   modeSelector.id('drawing-mode');
   modeSelector.option('Add Particles', 0);
   modeSelector.option('Add Walls', 1);
+  modeSelector.option('Erase Walls', 2);
   modeSelector.value(params.drawingMode);
   modeSelector.changed(function() {
     params.drawingMode = parseInt(this.value());
