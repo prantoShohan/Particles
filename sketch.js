@@ -530,9 +530,9 @@ function createControlPanel() {
   panel.child(restitutionLabel);
   panel.child(restitutionSlider);
 
-  // Reset button
-  let resetButton = createButton('Reset Particles and Walls');
-  resetButton.mousePressed(function() {
+  // Reset button for particles and walls
+  let resetAllButton = createButton('Reset All');
+  resetAllButton.mousePressed(function() {
     particles = [];
     walls = [];
     // Add a few initial particles
@@ -540,7 +540,18 @@ function createControlPanel() {
       particles.push(new Particle(random(width), random(100)));
     }
   });
-  panel.child(resetButton);
+  panel.child(resetAllButton);
+
+  // Reset particles button
+  let resetParticlesButton = createButton('Reset Particles');
+  resetParticlesButton.mousePressed(function() {
+    particles = [];
+    // Add a few initial particles
+    for (let i = 0; i < 5; i++) {
+      particles.push(new Particle(random(width), random(100)));
+    }
+  });
+  panel.child(resetParticlesButton);
 }
 
 // Handle window resizing
