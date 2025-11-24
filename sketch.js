@@ -133,7 +133,62 @@ class Particle {
   }
 }
 
+class Wall {
+  constructor(x, y) {
+    this.pos = createVector(x, y);
+    this.size = createVector(params.wallThickness, params.wallThickness);
+    this.color = color(150, 150, 200); // Different color for walls
+  }
+
+  display() {
+    fill(this.color);
+    noStroke();
+    rectMode(CENTER);
+    rect(this.pos.x, this.pos.y, this.size.x, this.size.y);
+  }
+
+  // Function to check collision with a particle
+  checkCollision(particle) {
+    // Simple axis-aligned bounding box collision
+    let halfParticleSize = particle.size / 2;
+    let halfWallSize = this.size.x / 2;
+
+    // Calculate distance between centers
+    let distX = Math.abs(particle.pos.x - this.pos.x);
+    let distY = Math.abs(particle.pos.y - this.pos.y);
+
+    // Check if collision occurs
+    if (distX < (halfWallSize + halfParticleSize) && distY < (halfWallSize + halfParticleSize)) {
+      // Calculate collision response - push particle out of wall
+      let overlapX = (halfWallSize + halfParticleSize) - distX;
+      let overlapY = (halfWallSize + halfParticleSize) - distY;
+
+      // Choose the smaller overlap to resolve collision
+      if (overlapX < overlapY) {
+        if (particle.pos.x < this.pos.x) {
+          particle.pos.x -= overlapX;
+        } else {
+          particle.pos.x += overlapX;
+        }
+        // Reverse x velocity with restitution
+        particle.vel.x *= -params.restitution;
+      } else {
+        if (particle.pos.y < this.pos.y) {
+          particle.pos.y -= overlapY;
+        } else {
+          particle.pos.y += overlapY;
+        }
+        // Reverse y velocity with restitution
+        particle.vel.y *= -params.restitution;
+      }
+      return true;
+    }
+    return false;
+  }
+}
+
 let particles = [];
+let walls = []; // Array to store walls
 let mouseIsPressed = false;
 let mouseCreationInterval;
 
@@ -150,7 +205,9 @@ let params = {
   collisionRadius: 15, // Collision radius for particles
   impulseStrength: 1.0, // Multiplier for collision impulse strength
   springConstant: 0.2, // Spring constant for overlap repulsion
-  dampingFactor: 0.1 // Damping factor to reduce oscillations
+  dampingFactor: 0.1, // Damping factor to reduce oscillations
+  drawingMode: 0, // 0 = particles, 1 = walls
+  wallThickness: 10 // Thickness of walls
 };
 
 function setup() {
@@ -173,6 +230,11 @@ function draw() {
   strokeWeight(.5);
   line(0, height, width, height);
 
+  // Display all walls
+  for (let i = 0; i < walls.length; i++) {
+    walls[i].display();
+  }
+
   // Update and display all particles
   for (let i = particles.length - 1; i >= 0; i--) {
     particles[i].update();
@@ -190,34 +252,48 @@ function draw() {
       particles[i].checkCollision(particles[j]);
     }
   }
+
+  // Check for collisions between particles and walls
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = 0; j < walls.length; j++) {
+      walls[j].checkCollision(particles[i]);
+    }
+  }
 }
 
-// Create a new particle when mouse is pressed on the canvas (not on UI elements)
+// Handle mouse press based on current drawing mode
 function mousePressed() {
   // Check if the mouse is over the canvas and not on the control panel
   // The control panel is positioned at top-right, roughly 200+px wide and 400+px tall
   if (mouseX >= 0 && mouseX <= width && mouseY >= 0 && mouseY <= height) {
     // Check if mouse is NOT in the control panel area (roughly top right 220x400 area)
     if (!(mouseX > width - 220 && mouseY < 400)) {
-      mouseIsPressed = true;
-      // Create a particle immediately on mouse press
-      if (particles.length < params.maxParticles) {
-        particles.push(new Particle(mouseX, mouseY));
-      }
-      // Start creating particles at intervals while mouse is held
-      mouseCreationInterval = setInterval(function() {
-        if (mouseIsPressed && particles.length < params.maxParticles) {
+      if (params.drawingMode === 0) { // Particle mode
+        mouseIsPressed = true;
+        // Create a particle immediately on mouse press
+        if (particles.length < params.maxParticles) {
           particles.push(new Particle(mouseX, mouseY));
         }
-      }, params.creationInterval); // Create a new particle at interval specified in params
+        // Start creating particles at intervals while mouse is held
+        mouseCreationInterval = setInterval(function() {
+          if (mouseIsPressed && particles.length < params.maxParticles) {
+            particles.push(new Particle(mouseX, mouseY));
+          }
+        }, params.creationInterval); // Create a new particle at interval specified in params
+      } else if (params.drawingMode === 1) { // Wall mode
+        // Create a wall at the mouse position
+        walls.push(new Wall(mouseX, mouseY));
+      }
     }
   }
 }
 
 // Stop creating particles when mouse is released
 function mouseReleased() {
-  mouseIsPressed = false;
-  clearInterval(mouseCreationInterval);
+  if (params.drawingMode === 0) { // Only for particle mode
+    mouseIsPressed = false;
+    clearInterval(mouseCreationInterval);
+  }
 }
 
 // Create the control panel
@@ -376,6 +452,31 @@ function createControlPanel() {
   panel.child(maxParticlesLabel);
   panel.child(maxParticlesSlider);
 
+  // Drawing mode selector
+  let modeSelector = createSelect();
+  modeSelector.id('drawing-mode');
+  modeSelector.option('Add Particles', 0);
+  modeSelector.option('Add Walls', 1);
+  modeSelector.value(params.drawingMode);
+  modeSelector.changed(function() {
+    params.drawingMode = parseInt(this.value());
+  });
+  let modeLabel = createP('Drawing Mode: ');
+  modeLabel.child(modeSelector);
+  panel.child(modeLabel);
+
+  // Wall thickness slider
+  let wallThicknessLabel = createP('Wall Thickness: ' + params.wallThickness);
+  wallThicknessLabel.id('wallthickness-label');
+  let wallThicknessSlider = createSlider(5, 30, params.wallThickness, 1);
+  wallThicknessSlider.id('wallthickness-slider');
+  wallThicknessSlider.input(function() {
+    params.wallThickness = parseFloat(this.value());
+    select('#wallthickness-label').html('Wall Thickness: ' + params.wallThickness);
+  });
+  panel.child(wallThicknessLabel);
+  panel.child(wallThicknessSlider);
+
   // Collision overlap factor slider
   let overlapLabel = createP('Collision Overlap: ' + params.collisionOverlapFactor);
   overlapLabel.id('overlap-label');
@@ -401,9 +502,10 @@ function createControlPanel() {
   panel.child(restitutionSlider);
 
   // Reset button
-  let resetButton = createButton('Reset Particles');
+  let resetButton = createButton('Reset Particles and Walls');
   resetButton.mousePressed(function() {
     particles = [];
+    walls = [];
     // Add a few initial particles
     for (let i = 0; i < 5; i++) {
       particles.push(new Particle(random(width), random(100)));

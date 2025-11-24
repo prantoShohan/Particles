@@ -37,6 +37,8 @@ A p5.js project that simulates physics-based particles with gravity, collision d
 - Adjustable collision radius
 - Adjustable impulse strength for collision response
 - Spring-based repulsion with adjustable spring constant and damping
+- Drawing modes: particle creation or wall creation
+- Configurable wall thickness
 
 ## Setup
 
