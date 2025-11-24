@@ -343,6 +343,12 @@ function createControlPanel() {
   panelElement.addEventListener('click', function(e) {
     e.stopPropagation();
   });
+  panelElement.addEventListener('wheel', function(e) {
+    e.stopPropagation();
+  });
+  panelElement.addEventListener('scroll', function(e) {
+    e.stopPropagation();
+  });
 
   // Create title
   let title = createP('Physics Parameters');
