@@ -330,7 +330,10 @@ function createControlPanel() {
   panel.style('color', 'white');
   panel.style('font-family', 'Arial, sans-serif');
   panel.style('z-index', '100');
-  panel.style('min-width', '200px');
+  panel.style('min-width', '220px');
+  panel.style('max-height', (windowHeight/2) + 'px');
+  panel.style('overflow-y', 'auto');
+  panel.style('overflow-x', 'hidden');
 
   // Prevent mouse events from propagating to canvas
   let panelElement = panel.elt;
@@ -543,4 +546,6 @@ function createControlPanel() {
 // Handle window resizing
 function windowResized() {
   resizeCanvas(windowWidth, windowHeight);
+  // Update the control panel max-height when window is resized
+  select('#control-panel').style('max-height', (windowHeight/2) + 'px');
 }
