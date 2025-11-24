@@ -186,10 +186,58 @@ class Wall {
   }
 }
 
+class Chain {
+  constructor(p1, p2) {
+    this.p1 = p1; // First particle
+    this.p2 = p2; // Second particle
+    this.length = params.chainLength; // Desired distance between particles
+    this.strength = params.chainStrength; // Spring strength
+    this.damping = params.chainDamping; // Damping factor
+  }
+
+  update() {
+    // Calculate distance vector between particles
+    let diff = p5.Vector.sub(this.p2.pos, this.p1.pos);
+    let dist = diff.mag();
+
+    // Calculate stretch amount
+    let stretch = dist - this.length;
+
+    // Calculate normalized direction
+    if (dist > 0) {
+      diff.normalize();
+    }
+
+    // Calculate spring force (Hooke's law: F = -kx)
+    let forceMagnitude = -this.strength * stretch;
+    let springForce = p5.Vector.mult(diff, forceMagnitude);
+
+    // Calculate relative velocity for damping
+    let relVel = p5.Vector.sub(this.p2.vel, this.p1.vel);
+    let dampingForce = p5.Vector.mult(relVel, -this.damping);
+
+    // Combine forces
+    let totalForce = p5.Vector.add(springForce, dampingForce);
+
+    // Apply forces (equal and opposite forces on both particles)
+    this.p1.applyForce(totalForce);
+    this.p2.applyForce(totalForce.mult(-1));
+  }
+
+  display() {
+    // Draw the chain connection as a line
+    stroke(200, 200, 255, 150); // Light blue line
+    strokeWeight(1);
+    line(this.p1.pos.x, this.p1.pos.y, this.p2.pos.x, this.p2.pos.y);
+  }
+}
+
 let particles = [];
 let walls = []; // Array to store walls
+let chains = []; // Array to store chain connections
 let mouseIsPressed = false;
 let mouseCreationInterval;
+let lastChainParticle = null; // Keep track of the last particle in chain mode
 
 // Physics parameters
 let params = {
@@ -205,8 +253,11 @@ let params = {
   impulseStrength: 1.0, // Multiplier for collision impulse strength
   springConstant: 0.2, // Spring constant for overlap repulsion
   dampingFactor: 0.1, // Damping factor to reduce oscillations
-  drawingMode: 0, // 0 = particles, 1 = walls, 2 = erase
-  wallThickness: 10 // Thickness of walls
+  drawingMode: 0, // 0 = particles, 1 = walls, 2 = erase, 3 = chain
+  wallThickness: 10, // Thickness of walls
+  chainLength: 30, // Desired length of chain connections
+  chainStrength: 0.5, // Spring strength of chain connections
+  chainDamping: 0.1 // Damping factor for chain connections
 };
 
 function setup() {
@@ -258,6 +309,12 @@ function draw() {
       walls[j].checkCollision(particles[i]);
     }
   }
+
+  // Update and display chains
+  for (let i = 0; i < chains.length; i++) {
+    chains[i].update();
+    chains[i].display();
+  }
 }
 
 // Handle mouse press based on current drawing mode
@@ -304,6 +361,27 @@ function mousePressed() {
             }
           }
         }, 50); // Check for walls to erase every 50ms while mouse is held
+      } else if (params.drawingMode === 3) { // Chain mode
+        mouseIsPressed = true;
+        // Create the first particle if no particles exist in the chain
+        if (!lastChainParticle) {
+          let newParticle = new Particle(mouseX, mouseY);
+          particles.push(newParticle);
+          lastChainParticle = newParticle;
+        }
+        // Start creating a chain of particles while mouse is held
+        mouseCreationInterval = setInterval(function() {
+          if (mouseIsPressed) {
+            let newParticle = new Particle(mouseX, mouseY);
+            particles.push(newParticle);
+
+            // Connect this particle to the previous one in the chain
+            if (lastChainParticle) {
+              chains.push(new Chain(lastChainParticle, newParticle));
+            }
+            lastChainParticle = newParticle;
+          }
+        }, params.creationInterval); // Create a new particle at interval specified in params
       }
     }
   }
@@ -313,6 +391,11 @@ function mousePressed() {
 function mouseReleased() {
   mouseIsPressed = false;
   clearInterval(mouseCreationInterval);
+
+  // Reset chain tracking when releasing mouse in chain mode
+  if (params.drawingMode === 3) {
+    lastChainParticle = null;
+  }
 }
 
 // Create the control panel
@@ -486,6 +569,7 @@ function createControlPanel() {
   modeSelector.option('Add Particles', 0);
   modeSelector.option('Add Walls', 1);
   modeSelector.option('Erase Walls', 2);
+  modeSelector.option('Chain Mode', 3);
   modeSelector.value(params.drawingMode);
   modeSelector.changed(function() {
     params.drawingMode = parseInt(this.value());
@@ -493,6 +577,42 @@ function createControlPanel() {
   let modeLabel = createP('Drawing Mode: ');
   modeLabel.child(modeSelector);
   panel.child(modeLabel);
+
+  // Chain length slider (visible only in chain mode)
+  let chainLengthLabel = createP('Chain Length: ' + params.chainLength);
+  chainLengthLabel.id('chainLength-label');
+  let chainLengthSlider = createSlider(10, 100, params.chainLength, 1);
+  chainLengthSlider.id('chainLength-slider');
+  chainLengthSlider.input(function() {
+    params.chainLength = parseFloat(this.value());
+    select('#chainLength-label').html('Chain Length: ' + params.chainLength);
+  });
+  panel.child(chainLengthLabel);
+  panel.child(chainLengthSlider);
+
+  // Chain strength slider (visible only in chain mode)
+  let chainStrengthLabel = createP('Chain Strength: ' + params.chainStrength);
+  chainStrengthLabel.id('chainStrength-label');
+  let chainStrengthSlider = createSlider(0.01, 2, params.chainStrength, 0.01);
+  chainStrengthSlider.id('chainStrength-slider');
+  chainStrengthSlider.input(function() {
+    params.chainStrength = parseFloat(this.value());
+    select('#chainStrength-label').html('Chain Strength: ' + params.chainStrength.toFixed(2));
+  });
+  panel.child(chainStrengthLabel);
+  panel.child(chainStrengthSlider);
+
+  // Chain damping slider (visible only in chain mode)
+  let chainDampingLabel = createP('Chain Damping: ' + params.chainDamping);
+  chainDampingLabel.id('chainDamping-label');
+  let chainDampingSlider = createSlider(0, 0.5, params.chainDamping, 0.01);
+  chainDampingSlider.id('chainDamping-slider');
+  chainDampingSlider.input(function() {
+    params.chainDamping = parseFloat(this.value());
+    select('#chainDamping-label').html('Chain Damping: ' + params.chainDamping.toFixed(2));
+  });
+  panel.child(chainDampingLabel);
+  panel.child(chainDampingSlider);
 
   // Wall thickness slider
   let wallThicknessLabel = createP('Wall Thickness: ' + params.wallThickness);
@@ -535,6 +655,8 @@ function createControlPanel() {
   resetAllButton.mousePressed(function() {
     particles = [];
     walls = [];
+    chains = [];
+    lastChainParticle = null;
     // Add a few initial particles
     for (let i = 0; i < 5; i++) {
       particles.push(new Particle(random(width), random(100)));
@@ -546,6 +668,8 @@ function createControlPanel() {
   let resetParticlesButton = createButton('Reset Particles');
   resetParticlesButton.mousePressed(function() {
     particles = [];
+    chains = [];
+    lastChainParticle = null;
     // Add a few initial particles
     for (let i = 0; i < 5; i++) {
       particles.push(new Particle(random(width), random(100)));
