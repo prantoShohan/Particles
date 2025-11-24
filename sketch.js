@@ -108,22 +108,25 @@ class Particle {
       this.pos.sub(moveVector);
       other.pos.add(moveVector);
 
-      // Calculate relative velocity
+      // Calculate spring-based repulsion force based on overlap
+      let springForceMagnitude = params.springConstant * overlap;
+      let springForce = p5.Vector.mult(collisionNormal, springForceMagnitude);
+
+      // Apply damping to reduce oscillations
       let relativeVelocity = p5.Vector.sub(other.vel, this.vel);
       let velocityAlongNormal = p5.Vector.dot(relativeVelocity, collisionNormal);
+      let dampingForce = p5.Vector.mult(collisionNormal, -params.dampingFactor * velocityAlongNormal);
 
-      // Don't resolve if particles are moving away from each other
-      if (velocityAlongNormal > 0) return;
+      // Combined force (spring + damping)
+      let totalForce = p5.Vector.add(springForce, dampingForce);
 
-      // Calculate impulse scalar using parameter for restitution
-      let impulseScalar = -(1 + params.restitution) * velocityAlongNormal;
-      impulseScalar /= 1/this.mass + 1/other.mass;
+      // Apply impulse based on the combined force
+      let impulse = totalForce;
 
       // Apply impulse strength parameter
-      impulseScalar *= params.impulseStrength;
+      impulse = p5.Vector.mult(impulse, params.impulseStrength);
 
       // Apply impulse
-      let impulse = p5.Vector.mult(collisionNormal, impulseScalar);
       this.vel.sub(p5.Vector.div(impulse, this.mass));
       other.vel.add(p5.Vector.div(impulse, other.mass));
     }
@@ -136,7 +139,7 @@ let mouseCreationInterval;
 
 // Physics parameters
 let params = {
-  gravity: 0.01,
+  gravity: 0.1,
   bounceFactor: 0.9,
   friction: 0.01,
   particleMass: 1.0, // Mass for all particles
@@ -144,8 +147,10 @@ let params = {
   maxParticles: 1000,
   collisionOverlapFactor: 0.15, // Factor for separating overlapping particles
   restitution: 0.9, // Bounciness of particle collisions
-  collisionRadius: 10, // Collision radius for particles
-  impulseStrength: 1.0 // Multiplier for collision impulse strength
+  collisionRadius: 15, // Collision radius for particles
+  impulseStrength: 1.0, // Multiplier for collision impulse strength
+  springConstant: 0.2, // Spring constant for overlap repulsion
+  dampingFactor: 0.1 // Damping factor to reduce oscillations
 };
 
 function setup() {
@@ -292,10 +297,34 @@ function createControlPanel() {
   panel.child(impulseLabel);
   panel.child(impulseSlider);
 
+  // Spring constant slider
+  let springLabel = createP('Spring Constant: ' + params.springConstant);
+  springLabel.id('spring-label');
+  let springSlider = createSlider(0, 1, params.springConstant, 0.01);
+  springSlider.id('spring-slider');
+  springSlider.input(function() {
+    params.springConstant = parseFloat(this.value());
+    select('#spring-label').html('Spring Constant: ' + params.springConstant.toFixed(2));
+  });
+  panel.child(springLabel);
+  panel.child(springSlider);
+
+  // Damping factor slider
+  let dampingLabel = createP('Damping Factor: ' + params.dampingFactor);
+  dampingLabel.id('damping-label');
+  let dampingSlider = createSlider(0, 0.5, params.dampingFactor, 0.01);
+  dampingSlider.id('damping-slider');
+  dampingSlider.input(function() {
+    params.dampingFactor = parseFloat(this.value());
+    select('#damping-label').html('Damping Factor: ' + params.dampingFactor.toFixed(2));
+  });
+  panel.child(dampingLabel);
+  panel.child(dampingSlider);
+
   // Particle mass slider
   let massLabel = createP('Mass: ' + params.particleMass);
   massLabel.id('mass-label');
-  let massSlider = createSlider(0.1, 5, params.particleMass, 0.1);
+  let massSlider = createSlider(0.1, 20, params.particleMass, 0.1);
   massSlider.id('mass-slider');
   massSlider.input(function() {
     params.particleMass = parseFloat(this.value());

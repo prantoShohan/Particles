@@ -36,6 +36,7 @@ A p5.js project that simulates physics-based particles with gravity, collision d
 - Particles colored according to their mass value
 - Adjustable collision radius
 - Adjustable impulse strength for collision response
+- Spring-based repulsion with adjustable spring constant and damping
 
 ## Setup
 
