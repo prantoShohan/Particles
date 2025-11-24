@@ -40,32 +40,59 @@ class Particle {
     // Reset acceleration for next frame
     this.acc.mult(0);
 
-    // Handle bouncing off screen boundaries with energy loss
+    // Handle bouncing off screen boundaries with force-based physics
     // Bottom boundary
     if (this.pos.y + this.size/2 > height) {
-      this.pos.y = height - this.size/2; // Keep particle from going below screen
-      this.vel.y *= -params.bounceFactor; // Use parameter for bounce
+      // Apply upward spring force based on how much the particle is overlapping
+      let overlap = (this.pos.y + this.size/2) - height;
+      let force = createVector(0, -params.springConstant * overlap * 10); // Strong upward force
 
-      // Stop the particle if it has very low velocity
-      if (abs(this.vel.y) < 0.5) {
-        this.vel.y = 0;
-      }
+      // Apply damping to reduce oscillations
+      let damping = createVector(-this.vel.x * params.dampingFactor, -this.vel.y * params.dampingFactor);
+
+      // Combine forces
+      let totalForce = p5.Vector.add(force, damping);
+      this.applyForce(totalForce);
     }
     // Top boundary
     else if (this.pos.y - this.size/2 < 0) {
-      this.pos.y = this.size/2; // Keep particle from going above screen
-      this.vel.y *= -params.bounceFactor; // Use parameter for bounce
+      // Apply downward spring force based on how much the particle is overlapping
+      let overlap = 0 - (this.pos.y - this.size/2);
+      let force = createVector(0, params.springConstant * overlap * 10); // Strong downward force
+
+      // Apply damping to reduce oscillations
+      let damping = createVector(-this.vel.x * params.dampingFactor, -this.vel.y * params.dampingFactor);
+
+      // Combine forces
+      let totalForce = p5.Vector.add(force, damping);
+      this.applyForce(totalForce);
     }
 
     // Right boundary
     if (this.pos.x + this.size/2 > width) {
-      this.pos.x = width - this.size/2; // Keep particle from going past right edge
-      this.vel.x *= -params.bounceFactor; // Use parameter for bounce
+      // Apply leftward spring force based on how much the particle is overlapping
+      let overlap = (this.pos.x + this.size/2) - width;
+      let force = createVector(-params.springConstant * overlap * 10, 0); // Strong leftward force
+
+      // Apply damping to reduce oscillations
+      let damping = createVector(-this.vel.x * params.dampingFactor, -this.vel.y * params.dampingFactor);
+
+      // Combine forces
+      let totalForce = p5.Vector.add(force, damping);
+      this.applyForce(totalForce);
     }
     // Left boundary
     else if (this.pos.x - this.size/2 < 0) {
-      this.pos.x = this.size/2; // Keep particle from going past left edge
-      this.vel.x *= -params.bounceFactor; // Use parameter for bounce
+      // Apply rightward spring force based on how much the particle is overlapping
+      let overlap = 0 - (this.pos.x - this.size/2);
+      let force = createVector(params.springConstant * overlap * 10, 0); // Strong rightward force
+
+      // Apply damping to reduce oscillations
+      let damping = createVector(-this.vel.x * params.dampingFactor, -this.vel.y * params.dampingFactor);
+
+      // Combine forces
+      let totalForce = p5.Vector.add(force, damping);
+      this.applyForce(totalForce);
     }
 
     // Reduce lifespan to create fade out effect
@@ -158,27 +185,45 @@ class Wall {
 
     // Check if collision occurs using collision radius
     if (distX < (halfWallSize + particle.collisionRadius) && distY < (halfWallSize + particle.collisionRadius)) {
-      // Calculate collision response - push particle out of wall
+      // Calculate spring-based repulsion force based on overlap
       let overlapX = (halfWallSize + particle.collisionRadius) - distX;
       let overlapY = (halfWallSize + particle.collisionRadius) - distY;
 
-      // Choose the smaller overlap to resolve collision and push particle out
+      // Choose the smaller overlap to determine collision normal
       if (overlapX < overlapY) {
+        // Collision in X direction
+        let collisionNormal = createVector(1, 0);
         if (particle.pos.x < this.pos.x) {
-          particle.pos.x -= overlapX * 0.8; // Add extra push to prevent sticking
-        } else {
-          particle.pos.x += overlapX * 0.8; // Add extra push to prevent sticking
+          collisionNormal.x = -1; // Particle is on the left
         }
-        // Reverse x velocity with restitution
-        particle.vel.x *= -params.restitution;
+
+        // Calculate spring force based on overlap
+        let springForceMagnitude = params.springConstant * overlapX * 5; // Extra factor to make wall repulsion stronger
+        let springForce = p5.Vector.mult(collisionNormal, springForceMagnitude);
+
+        // Apply damping to reduce oscillations
+        let dampingForce = p5.Vector.mult(particle.vel, -params.dampingFactor * 2); // Extra damping for walls
+        let totalForce = p5.Vector.add(springForce, dampingForce);
+
+        // Apply impulse based on the combined force
+        particle.applyForce(totalForce);
       } else {
+        // Collision in Y direction
+        let collisionNormal = createVector(0, 1);
         if (particle.pos.y < this.pos.y) {
-          particle.pos.y -= overlapY * 0.8; // Add extra push to prevent sticking
-        } else {
-          particle.pos.y += overlapY * 0.8; // Add extra push to prevent sticking
+          collisionNormal.y = -1; // Particle is on the top
         }
-        // Reverse y velocity with restitution
-        particle.vel.y *= -params.restitution;
+
+        // Calculate spring force based on overlap
+        let springForceMagnitude = params.springConstant * overlapY * 5; // Extra factor to make wall repulsion stronger
+        let springForce = p5.Vector.mult(collisionNormal, springForceMagnitude);
+
+        // Apply damping to reduce oscillations
+        let dampingForce = p5.Vector.mult(particle.vel, -params.dampingFactor * 2); // Extra damping for walls
+        let totalForce = p5.Vector.add(springForce, dampingForce);
+
+        // Apply impulse based on the combined force
+        particle.applyForce(totalForce);
       }
       return true;
     }
