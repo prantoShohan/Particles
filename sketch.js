@@ -149,19 +149,18 @@ class Wall {
 
   // Function to check collision with a particle
   checkCollision(particle) {
-    // Simple axis-aligned bounding box collision
-    let halfParticleSize = particle.size / 2;
+    // Use particle's collision radius for collision detection
     let halfWallSize = this.size.x / 2;
 
     // Calculate distance between centers
     let distX = Math.abs(particle.pos.x - this.pos.x);
     let distY = Math.abs(particle.pos.y - this.pos.y);
 
-    // Check if collision occurs
-    if (distX < (halfWallSize + halfParticleSize) && distY < (halfWallSize + halfParticleSize)) {
+    // Check if collision occurs using collision radius
+    if (distX < (halfWallSize + particle.collisionRadius) && distY < (halfWallSize + particle.collisionRadius)) {
       // Calculate collision response - push particle out of wall
-      let overlapX = (halfWallSize + halfParticleSize) - distX;
-      let overlapY = (halfWallSize + halfParticleSize) - distY;
+      let overlapX = (halfWallSize + particle.collisionRadius) - distX;
+      let overlapY = (halfWallSize + particle.collisionRadius) - distY;
 
       // Choose the smaller overlap to resolve collision
       if (overlapX < overlapY) {
@@ -281,19 +280,24 @@ function mousePressed() {
           }
         }, params.creationInterval); // Create a new particle at interval specified in params
       } else if (params.drawingMode === 1) { // Wall mode
+        mouseIsPressed = true;
         // Create a wall at the mouse position
         walls.push(new Wall(mouseX, mouseY));
+        // Start creating walls at intervals while mouse is held
+        mouseCreationInterval = setInterval(function() {
+          if (mouseIsPressed) {
+            walls.push(new Wall(mouseX, mouseY));
+          }
+        }, 50); // Create a new wall every 50ms while mouse is held
       }
     }
   }
 }
 
-// Stop creating particles when mouse is released
+// Stop creating particles or walls when mouse is released
 function mouseReleased() {
-  if (params.drawingMode === 0) { // Only for particle mode
-    mouseIsPressed = false;
-    clearInterval(mouseCreationInterval);
-  }
+  mouseIsPressed = false;
+  clearInterval(mouseCreationInterval);
 }
 
 // Create the control panel
